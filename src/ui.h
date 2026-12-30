@@ -45,6 +45,11 @@ extern HWND g_main;
 
 void ui_init(void);
 void ui_set_dpi(int dpi);
+bool ui_animate(void); // draws one animation frame, false when nothing is moving
+// Page change: call ui_fade_from before swapping and ui_fade_start after.
+// `blank` fades from the plain background instead of what's on screen.
+void ui_fade_from(HWND parent, RECT area, bool blank);
+void ui_fade_start(void);
 int  ui_scale(int v);
 HFONT ui_font(int font);
 void ui_page_create(Page *p, HWND parent);

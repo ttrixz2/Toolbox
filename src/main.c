@@ -33,11 +33,19 @@ static void layout(void) {
 void app_show_page(Page *p) {
     if (g_current == p) return;
     Page *old = g_current;
+    if (old) {
+        RECT r;
+        GetClientRect(g_main, &r);
+        r.left = ui_scale(SIDEBAR_W);
+        ui_fade_from(g_main, r, old == &page_flightdeck); // the map can't be copied this way
+    }
     g_current = p;
     for (int i = 0; i < PAGE_COUNT; i++) ui_set_on(g_pages[i]->nav, g_pages[i] == p);
     layout();
     ShowWindow(p->hwnd, SW_SHOW);
     if (old) ShowWindow(old->hwnd, SW_HIDE);
+    RedrawWindow(p->hwnd, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN); // be ready before the fade starts
+    ui_fade_start();
 }
 
 static void paint_sidebar(HWND h) {
@@ -67,7 +75,11 @@ static void paint_sidebar(HWND h) {
 
 static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-        case WM_SIZE: layout(); flightdeck_update(); return 0;
+        case WM_SIZE:
+            layout();
+            flightdeck_update();
+            RedrawWindow(h, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN); // keep up with the window edge
+            return 0;
         case WM_MOVE: flightdeck_moved(); return 0;
         case WM_ACTIVATE:
             if (LOWORD(w) == WA_INACTIVE) g_focus = GetFocus();
@@ -149,7 +161,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     SetFocus(GetNextDlgTabItem(g_pages[0]->hwnd, NULL, FALSE));
 
     MSG msg;
-    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+    for (;;) {
+        if (!PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (ui_animate()) continue;
+            if (GetMessageW(&msg, NULL, 0, 0) <= 0) break;
+        }
+        if (msg.message == WM_QUIT) break;
         if (!IsDialogMessageW(g_main, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
